@@ -624,4 +624,4 @@ def disp3D(undef, node, elem, mode, scalem, springs, m_a, BC, length, elevation,
     fig1.update_layout(showlegend=False)
     # fig1.update_layout(xaxis = {'showgrid': True},
     #                     yaxis = {'showgrid':True})
-    fig1.show()
+    return fig1
