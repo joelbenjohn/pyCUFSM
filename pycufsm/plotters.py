@@ -467,7 +467,8 @@ def disp3D(undef, node, elem, mode, scalem, springs, m_a, BC, length, elevation,
     x_min = np.inf
     y_min = np.inf
     defpoints = []
-    SurfPos = np.linspace(0.00001, 1, int(length/3))
+    size1 = np.max([5, int(length/3)])
+    SurfPos = np.linspace(0.00001, 1, size1)
     if undef == 1:
         for i in range(len(elem)):
             for z in range(len(SurfPos)):
