@@ -10,6 +10,23 @@ from matplotlib.collections import PatchCollection
 from matplotlib.cm import jet
 import pycufsm.helpers as helpers
 import math
+import mpl_toolkits.mplot3d as Ax3D
+import plotly
+### Function to run plotly on Google Colab...
+### Plotly is an interactive plotting library that lets you render plots/figures
+def configure_plotly_browser_state():
+  import IPython
+  display(IPython.core.display.HTML('''
+        <script src="/static/components/requirejs/require.js"></script>
+        <script>
+          requirejs.config({
+            paths: {
+              base: '/static/base',
+              plotly: 'https://cdn.plot.ly/plotly-1.5.1.min.js?noext',
+            },
+          });
+        </script>
+        '''))
 
 ##Cross section
 def crossect(node, elem, springs, constraint, flag):
@@ -227,8 +244,8 @@ def dispshap(undef, node, elem, mode, scalem, springs, m_a, BC, SurfPos):
                 dbarm = dbar*np.sin(m_a[z]*np.pi/cutloc) + dbarm
                 dlbarm = dlbar*np.sin(m_a[z]*np.pi/cutloc) + dlbarm
             elif BC.startswith('C-C'):
-                dbarm = dbar*np.sin(m_a[z]*np.pi/cutloc)*sin(np.pi/cutloc) + dbarm
-                dlbarm = dlbar*np.sin(m_a[z]*np.pi/cutloc)*sin(np.pi/cutloc) + dlbarm
+                dbarm = dbar*np.sin(m_a[z]*np.pi/cutloc)*np.sin(np.pi/cutloc) + dbarm
+                dlbarm = dlbar*np.sin(m_a[z]*np.pi/cutloc)*np.sin(np.pi/cutloc) + dlbarm
             elif BC.startswith('S-C') or BC.startswith('C-S'):
                 dbarm = dbar*(
                     np.sin((m_a[z] + 1)*np.pi/cutloc) + (m_a[z] + 1)*np.sin(np.pi/cutloc)/m_a[z]
@@ -240,8 +257,8 @@ def dispshap(undef, node, elem, mode, scalem, springs, m_a, BC, SurfPos):
                 dbarm = dbar*(1 - np.cos((m_a[z] - 1/2)*np.pi/cutloc)) + dbarm
                 dlbarm = dlbar*(1 - np.cos((m_a[z] - 1/2)*np.pi/cutloc)) + dlbarm
             elif BC.startswith('G-C') or BC.startswith('C-G'):
-                dbarm = dbar*(sin((m_a[z] - 1/2)*pi/cutloc)*sin(pi/cutloc/2)) + dbarm
-                dlbarm = dlbar*(sin((m_a[z] - 1/2)*pi/cutloc)*sin(pi/cutloc/2)) + dlbarm
+                dbarm = dbar*(np.sin((m_a[z] - 1/2)*pi/cutloc)*np.sin(np.pi/cutloc/2)) + dbarm
+                dlbarm = dlbar*(np.sin((m_a[z] - 1/2)*pi/cutloc)*np.sin(np.pi/cutloc/2)) + dlbarm
         #Create a vertor of undisplaced coordinates "undisp"
         undisp = np.zeros((2, links + 1))
         # undisp[:, 0] = np.transpose([xi, zi])
@@ -280,10 +297,10 @@ def dispshap(undef, node, elem, mode, scalem, springs, m_a, BC, SurfPos):
     dp = PatchCollection(defpatches, cmap=jet, alpha=0.4)
     # dcolors = 100*np.random.rand(len(patches))
     # dp.set_array(np.array(dcolors))
-    #ax.add_collection(dp)
+    # ax.add_collection(dp)
     plt.gca().set_aspect('equal', adjustable='box')
     plt.axis('off')
-
+    return disp
 
     # if(figure == 1):
     #     plt.savefig('Validation/'+address+'/local.png')
@@ -339,8 +356,9 @@ def thecurve3(
                         ]
                         ax2.text(
                             curve[m + 1, modedisplay[j]-1, 0], curve[m + 1, modedisplay[j]-1, 1] - (ymax - ymin)/20,
-                            "{0:.2f}, {0:.2f}".format(curve[m + 1, modedisplay[j]-1, 0], curve[m + 1, modedisplay[j]-1, 1], color = 'r')
+                            str(np.round(curve[m + 1, modedisplay[j]-1, 0], 2)) +','+ str(np.round(curve[m + 1, modedisplay[j]-1, 1], 2)),  color = 'r'
                         )
+                        print(curve[m + 1, modedisplay[j]-1, 0], curve[m + 1, modedisplay[j]-1, 1])
     # ax2.text(picpoint[0], picpoint[1],
     #  "{0:.2f}, {0:.2f}".format(curve[m + 1, j, 0], curve[m + 1, j, 1], color = 'r' )
     # )
@@ -351,3 +369,259 @@ def thecurve3(
     plt.title('Buckling curve')
     plt.show()
     #set the callback of curve
+
+def template_pic(node, elem, geom, sect):
+    # %if center is not 1 then outer dimensions and inner radii came in and these
+    # %need to be corrected to all centerline for the use of this template
+    # if center==1
+    # else
+    #     depth, b_1, l_1, b_2, l_2, rad, thick = preprocess.template_out_to_in(sect)
+    fig, ax1 = plt.subplots(constrained_layout=True, figsize=(6, 6))
+    plt.plot(node[:, 1], node[:, 2], 'bo', markersize=2)
+    #Plot the elements
+    for i in range((len(elem))):
+        nodei = int(elem[i, 1])
+        nodej = int(elem[i, 2])
+        xi = node[nodei, 1]
+        zi = node[nodei, 2]
+        xj = node[nodej, 1]
+        zj = node[nodej, 2]
+        theta = np.arctan2((zj - zi), (xj - xi))
+        t = elem[i, 3]*1
+        points = np.array([[xi - np.sin(theta)*t/2, zi + np.cos(theta)*t/2],
+                           [xj - np.sin(theta)*t/2, zj + np.cos(theta)*t/2],
+                           [xj + np.sin(theta)*t/2, zj - np.cos(theta)*t/2],
+                           [xi + np.sin(theta)*t/2, zi - np.cos(theta)*t/2]])
+        plt.plot([xi, xj], [zi, zj], 'bo', markersize=0.5)
+        polygon = Polygon(points, True, ec='b', fc=(1, 1, 0, 1), lw=0.5)
+        ax1.add_artist(polygon)
+    xgeom =[]; zgeom = []
+    for i in range(len(geom)):
+        xgeom.append(geom[i]['x'])
+        zgeom.append(geom[i]['y'])
+
+    if sect['type'] == 'Z':
+        flip_b2 = -1
+    else:
+        flip_b2 = 1
+    plt.plot(sect['r_1']+sect['b'],sect['r_2'],'g.')
+    plt.plot(sect['r_1'],sect['r_1'],'g.')
+    plt.plot(flip_b2*sect['r_3'],(sect['r_1']+sect['d']),'g.')
+    plt.plot(flip_b2*(sect['r_3']+sect['b2']),(sect['r_1']+sect['d']+sect['r_3']-sect['r_4']),'g.')
+    if sect['r_1'] == 0 and sect['r_2'] == 0 and sect['r_3'] == 0 and sect['r_4'] == 0:
+        if sect['l_1'] == 0 and sect['l_2'] == 0:
+            plt.text((xgeom[0]+xgeom[1])/2,(zgeom[0]+zgeom[1])/2,'b_1='+ str(sect['b']),size = 12)
+            plt.text((xgeom[1]+xgeom[2])/2,(zgeom[2]+zgeom[3])/2, 'h='+str(sect['d']), size = 12)
+            plt.text((xgeom[3]+xgeom[4])/2,(zgeom[3]+zgeom[4])/2, 'b_2='+str(sect['b2']), size = 12)
+        else:
+            plt.text((xgeom[0]+xgeom[1])/2,(zgeom[0]+zgeom[1])/2,'d_1='+ str(sect['l_1']),size = 12)
+            plt.text((xgeom[1]+xgeom[2])/2,(zgeom[1]+zgeom[2])/2,'b_1='+ str(sect['b']), size = 12)
+            plt.text((xgeom[2]+xgeom[3])/2,(zgeom[2]+zgeom[3])/2, 'h='+str(sect['d']), size = 12)
+            plt.text((xgeom[3]+xgeom[4])/2,(zgeom[3]+zgeom[4])/2, 'b_2='+str(sect['b2']), size = 12)
+            plt.text((xgeom[4]+xgeom[5])/2,(zgeom[4]+zgeom[5])/2, 'd_2='+str(sect['l_2']), size = 12)
+            plt.text(sect['r_1'] + sect['b'], sect['r_2'], 'theta_1', size = 12)
+            plt.text(flip_b2*(sect['r_3']+sect['b2']), sect['r_1']+sect['d']+sect['r_3'] -sect['r_4'], 'theta_2', size = 12)
+    else:
+        if sect['l_1'] == 0 and sect['l_2'] == 0:
+            plt.text((xgeom[0]+xgeom[1])/2,(zgeom[0]+zgeom[1])/2,'b_1='+ str(sect['b']),size = 12)
+            plt.text((xgeom[2]+xgeom[3])/2,(zgeom[2]+zgeom[3])/2, 'h='+str(sect['d']), size = 12)
+            plt.text((xgeom[4]+xgeom[5])/2,(zgeom[4]+zgeom[5])/2, 'b_2='+str(sect['b2']), size = 12)
+            plt.text(sect['r_1'], sect['r_1'], 'r_1', size = 12)
+            plt.text(flip_b2*sect['r_3'], sect['r_1']+sect['d'], 'r_3', size = 12)
+        else:
+            plt.text((xgeom[0]+xgeom[1])/2+sect['t'],(zgeom[0]+zgeom[1])/2,'d_1='+ str(sect['l_1']),size = 12)
+            plt.text((xgeom[2]+xgeom[3])/2,(zgeom[2]+zgeom[3])/2 + sect['t'],'b_1='+ str(sect['b']), size = 12)
+            plt.text((xgeom[4]+xgeom[5])/2 + sect['t'],(zgeom[4]+zgeom[5])/2, 'h='+str(sect['d']), size = 12)
+            plt.text((xgeom[6]+xgeom[7])/2,(zgeom[6]+zgeom[7])/2+sect['t'], 'b_2='+str(sect['b2']), size = 12)
+            plt.text((xgeom[8]+xgeom[9])/2 + sect['t'],(zgeom[8]+zgeom[9])/2, 'd_2='+str(sect['l_2']), size = 12)
+            plt.text(sect['r_1'] + sect['b'], sect['r_2'], 'r_2, theta_1', size = 12)
+            plt.text(flip_b2*sect['r_3'], sect['r_1']+sect['d'], 'r_3', size = 12)   
+            plt.text(sect['r_1'], sect['r_1'], 'r_1', size = 12)
+            plt.text(flip_b2*(sect['r_3']+sect['b2']),(sect['r_1']+sect['d']+sect['r_3']-sect['r_4']), 'r_4', size = 12) 
+    plt.gca().set_aspect('equal', adjustable='box')
+    plt.axis('off')
+    # plt.savefig('Validation/'+address+'/CS.png')
+    plt.show()    
+
+def disp3D(undef, node, elem, mode, scalem, springs, m_a, BC, length, elevation, angle):
+    dispmax = np.max(np.abs(mode))
+    membersize = np.max(np.max(node[:, 1:2])) - np.min(np.min(node[:, 1:2]))
+    scale = scalem*membersize/dispmax/10
+    #Generate and Plot
+    # fig = Axes3D.figure(figsize=plt.figaspect(0.5)*1.5) #Adjusts the aspect ratio and enlarges the figure (text does not enlarge)
+    # ax = fig.gca(projection='3d')
+    # fig, ax = plt.subplots(constrained_layout=True, figsize=(6, 6))
+    import matplotlib.pyplot as pltt
+    import plotly.express as px
+    import plotly.express as px
+    x1, y1, z1 = np.array([0, 0]), np.array([0, 0]), np.array([0, 0])
+    fig1 = px.line_3d(x=x1, y=y1, z=z1)
+    # ax = pltt.axes(projection = '3d')
+    # ax.set_box_aspect((5, length, 3))
+    # ax.set_aspect([7, 2*length, 14])
+    nnnodes = len(node) 
+    patches = []
+    defpatches = []
+    x_max = -np.inf
+    y_max = -np.inf
+    x_min = np.inf
+    y_min = np.inf
+    defpoints = []
+    SurfPos = np.linspace(0.00001, 1, int(length/3))
+    if undef == 1:
+        for i in range(len(elem)):
+            for z in range(len(SurfPos)):
+                nodei = int(elem[i, 1])
+                nodej = int(elem[i, 2])
+                xi = node[nodei, 1]
+                xj = node[nodej, 1]
+                zi = node[nodei, 2]
+                zj = node[nodej, 2]
+                #PLOT undeformed geometry
+                theta = np.arctan2((zj - zi), (xj - xi))
+                t = elem[i, 3]
+                points = np.array([[xi - np.sin(theta)*t/2, zi + np.cos(theta)*t/2],
+                                [xj - np.sin(theta)*t/2, zj + np.cos(theta)*t/2],
+                                [xj + np.sin(theta)*t/2, zj - np.cos(theta)*t/2],
+                                [xi + np.sin(theta)*t/2, zi - np.cos(theta)*t/2]])
+                #Plot axis limits
+                x_max = max(x_max, np.max(points[:, 0]))
+                y_max = max(y_max, np.max(points[:, 1]))
+                x_min = min(x_min, np.min(points[:, 0]))
+                y_min = min(y_min, np.min(points[:, 1]))
+                #points = np.random.rand(5 ,2)
+                # polygon = Polygon(points, True, ec='b', fc='y', lw=0.5)
+                # ax.plot( [xi, xj], [SurfPos[z]*length, SurfPos[z]*length],[zi, zj], 'b')
+                fig1.add_scatter3d(x=np.array([xi, xj]), y=np.array([SurfPos[z]*length, SurfPos[z]*length]),
+                 z=np.array([zi, zj]), marker = dict(size = 0.1, color = 'darkblue'), line = dict(color = 'darkblue'))
+                if z!=len(SurfPos)-1:
+                    fig1.add_scatter3d(x=np.array([xi, xi]), y=np.array([SurfPos[z]*length, SurfPos[z+1]*length]),
+                 z=np.array([zi, zi]), marker = dict(size = 0.1, color = 'darkblue'), line = dict(color = 'darkblue'))
+                    fig1.add_scatter3d(x=np.array([xj, xj]), y=np.array([SurfPos[z]*length, SurfPos[z+1]*length]),
+                 z=np.array([zj, zj]), marker = dict(size = 0.1, color = 'darkblue'), line = dict(color = 'darkblue'))
+                    # ax.plot([xi, xi], [SurfPos[z]*length, SurfPos[z+1]*length], [zi, zi], 'b')
+                    # ax.plot([xj, xj], [SurfPos[z]*length, SurfPos[z+1]*length], [zj, zj], 'b')
+                # ax.add_artist(polygon)
+                # plt.plot([xi, xj], [zi, zj], 'bo', markersize=2)
+    #p = PatchCollection(patches, cmap =jet, alpha=0.4)
+    # colors = np.zeros(len(patches))
+    # p.set_array(np.array(colors))
+    #ax.add_collection(p)
+    #plt.xlim((x_min - 25, x_max + 25))
+    #plt.ylim((y_min - 25, y_max + 25))
+    nnodes = len(node)
+    for i in range(len(elem)):
+        #Get Element Geometry
+        nodei = int(elem[i, 1])
+        nodej = int(elem[i, 2])
+        xi = node[nodei, 1]
+        xj = node[nodej, 1]
+        zi = node[nodei, 2]
+        zj = node[nodej, 2]
+        #Determine the global element displacements
+        #dbar is the nodal displacements for the element in global
+        #coordinates dbar=[u1 v1 u2 v2 w1 o1 w2 o2]
+        for k in range(len(SurfPos)):
+            dbar = np.zeros((8, 1))
+            dbarm = np.zeros((8, 1))
+            dlbarm = np.zeros((3, 9))
+            totalm = len(m_a)
+            for z in range(len(m_a)):
+                dbar[0:2, 0] = mode[4*nnodes*z + 2*(nodei + 1) - 2:4*nnodes*z + 2*(nodei + 1)]
+                dbar[2:4, 0] = mode[4*nnodes*z + 2*(nodej + 1) - 2:4*nnodes*z + 2*(nodej + 1)]
+                dbar[4:6, 0] = mode[4*nnodes*z + 2*nnodes + 2*(nodei + 1) - 2:4*nnodes*z + 2*nnodes
+                                    + 2*(nodei + 1)]
+                dbar[6:8, 0] = mode[4*nnodes*z + 2*nnodes + 2*(nodej + 1) - 2:4*nnodes*z + 2*nnodes
+                                    + 2*(nodej + 1)]
+                #Transform dbar into local coordinates
+                phi = np.arctan2(-(zj - zi), (xj - xi))
+                d = helpers.gammait(phi, dbar)
+                #Determine additional displacements in each element
+                links = 10
+                b = np.sqrt((xj - xi)**2 + (zj - zi)**2)
+                dl = helpers.shapef(links, d, b)
+                #Transform additional displacements into global coordinates
+                dlbar = helpers.gammait2(phi, dl)
+                cutloc = 1/SurfPos[k]
+                if BC.startswith('S-S'):
+                    dbarm = dbar*np.sin(m_a[z]*np.pi/cutloc) + dbarm
+                    dlbarm = dlbar*np.sin(m_a[z]*np.pi/cutloc) + dlbarm
+                elif BC.startswith('C-C'):
+                    dbarm = dbar*np.sin(m_a[z]*np.pi/cutloc)*np.sin(np.pi/cutloc) + dbarm
+                    dlbarm = dlbar*np.sin(m_a[z]*np.pi/cutloc)*np.sin(np.pi/cutloc) + dlbarm
+                elif BC.startswith('S-C') or BC.startswith('C-S'):
+                    dbarm = dbar*(
+                        np.sin((m_a[z] + 1)*np.pi/cutloc) + (m_a[z] + 1)*np.sin(np.pi/cutloc)/m_a[z]
+                    ) + dbarm
+                    dlbarm = dlbar*(
+                        np.sin((m_a[z] + 1)*np.pi/cutloc) + (m_a[z] + 1)*np.sin(np.pi/cutloc)/m_a[z]
+                    ) + dlbarm
+                elif BC.startswith('F-C') or BC.startswith('C-F'):
+                    dbarm = dbar*(1 - np.cos((m_a[z] - 1/2)*np.pi/cutloc)) + dbarm
+                    dlbarm = dlbar*(1 - np.cos((m_a[z] - 1/2)*np.pi/cutloc)) + dlbarm
+                elif BC.startswith('G-C') or BC.startswith('C-G'):
+                    dbarm = dbar*(np.sin((m_a[z] - 1/2)*pi/cutloc)*np.sin(pi/cutloc/2)) + dbarm
+                    dlbarm = dlbar*(np.sin((m_a[z] - 1/2)*pi/cutloc)*np.sin(pi/cutloc/2)) + dlbarm
+            #Create a vertor of undisplaced coordinates "undisp"
+            undisp = np.zeros((2, links + 1))
+            # undisp[:, 0] = np.transpose([xi, zi])
+            # undisp[:, links] = np.transpose([xj, zj])
+            for j in range(0, links + 1):
+                undisp[:, j] = np.transpose([xi + (xj - xi)*(j)/links, zi + (zj - zi)*(j)/links])
+            #create a vector of displaced coordinated "disp"
+            disp = np.zeros((2, links + 1))
+            disp[:, 0] = np.transpose([xi + scale*dbarm[0], zi + scale*dbarm[4]])
+            disp[:, links] = np.transpose([xj + scale*dbarm[2], zj + scale*dbarm[6]])
+            disp[0, 1:links] = undisp[0, 1:links] + scale*dlbarm[0, :]
+            disp[1, 1:links] = undisp[1, 1:links] + scale*dlbarm[2, :]
+            #The angle of each link
+            thetalinks = np.arctan2(
+                disp[1, 1:links + 1] - disp[1, 0:links], disp[0, 1:links + 1] - disp[0, 0:links]
+            )
+            thetalinks = np.append(thetalinks, thetalinks[links - 1])
+            #Plot the deformed geometry
+            theta = np.arctan2((zj - zi), (xj - xi))
+            t = elem[i, 3]
+            #Deformed geomtery with appropriate thickness
+            dispout = np.array([[disp[0, :] + np.sin(thetalinks)*t/2],
+                                [disp[1, :] - np.cos(thetalinks)*t/2]]).T
+            dispin = np.array([[disp[0, :] - np.sin(thetalinks)*t/2],
+                            [disp[1, :] + np.cos(thetalinks)*t/2]]).T
+            dispout = dispout.reshape((11, 2))
+            dispin = dispin.reshape((11, 2))
+            for j in range(links):
+                defpoints = np.array([[dispout[j, 0], dispout[j, 1]], [dispin[j, 0], dispin[j, 1]],
+                                    [dispin[j + 1, 0], dispin[j + 1, 1]],
+                                    [dispout[j + 1, 0], dispout[j + 1, 1]]])
+                # polygon = Polygon(defpoints, True, ec='r', fc='r', lw=0.5)
+                # #defpatches = defpatches.append(polygon)
+                # ax.add_artist(polygon)
+                # ax.plot([disp[0, j], disp[0, j+1]],[SurfPos[k]*length, SurfPos[k]*length], [disp[1, j], disp[1, j+1]], 'r')
+                fig1.add_scatter3d(x=np.array([disp[0, j], disp[0, j+1]]), y=np.array([SurfPos[k]*length, SurfPos[k]*length]),
+                 z=np.array([disp[1, j], disp[1, j+1]]), marker = dict(size = 0.1, color = 'darkred'), line = dict(color = 'red'))
+                
+                if k!=0:
+                    # ax.plot([disp1[0, j], disp[0, j]],[SurfPos[k-1]*length, SurfPos[k]*length], [disp1[1, j], disp[1, j]],  'r')
+                    # ax.plot([disp1[0, j+1], disp[0, j+1]], [SurfPos[k-1]*length, SurfPos[k]*length],[disp1[1, j+1], disp[1, j+1]], 'r')
+                    fig1.add_scatter3d(x=np.array([disp1[0, j], disp[0, j]]), y=np.array([SurfPos[k-1]*length, SurfPos[k]*length]),
+                        z=np.array([disp1[1, j], disp[1, j]]), marker = dict(size = 0.1, color = 'darkred'), line = dict(color = 'red'))
+                    fig1.add_scatter3d(x=np.array([disp1[0, j+1], disp[0, j+1]]), y=np.array([SurfPos[k-1]*length, SurfPos[k]*length]),
+                        z=np.array([disp1[1, j+1], disp[1, j+1]]), marker = dict(size = 0.1, color = 'darkred'), line = dict(color = 'red'))
+            # ax.plot([disp[0, :]], [disp[:, 1]], [SurfPos[k]*length for a in range(8)])
+            disp1 = deepcopy(disp)
+    # dp = PatchCollection(defpatches, cmap=jet, alpha=0.4)
+    # dcolors = 100*np.random.rand(len(patches))
+    # dp.set_array(np.array(dcolors))
+    # ax.add_collection(dp)
+    # plt.gca().set_aspect('equal', adjustable='box')
+    # plt.axis('off')
+    # 
+    # ax.view_init(elev = elevation, azim=angle)
+    # for ii in xrange(0,360,1):
+    #     ax.view_init(elev=10., azim=ii)
+    #     savefig("movie%d.png" % ii)
+    # print(type(ax))
+    fig1.update_layout(showlegend=False)
+    # fig1.update_layout(xaxis = {'showgrid': True},
+    #                     yaxis = {'showgrid':True})
+    fig1.show()
