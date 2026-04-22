@@ -1,7 +1,7 @@
 # We depend directly on:
 numpy>=1.17
 scipy>=1.4
-pylint>=2.4
+pylint>=3.3.9
 pytest>=5.3
 matplotlib>=3.2
 
